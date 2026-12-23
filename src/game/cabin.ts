@@ -16,6 +16,7 @@ export class CarCabin {
   private readonly rainGlassMat: THREE.MeshBasicMaterial;
   private readonly roofDustMesh: THREE.Mesh;
   private readonly chargerLedMat: THREE.MeshBasicMaterial;
+  private readonly chargerCordMat: THREE.MeshStandardMaterial;
   private readonly disposables: Array<{ dispose: () => void }> = [];
 
   constructor(glassRainTexture: THREE.CanvasTexture) {
@@ -49,6 +50,12 @@ export class CarCabin {
       transparent: true,
       opacity: 0.85,
     });
+    this.chargerCordMat = new THREE.MeshStandardMaterial({
+      color: 0x2f3545,
+      emissive: 0x0f172a,
+      emissiveIntensity: 0.15,
+      roughness: 0.55,
+    });
     this.rainGlassMat = new THREE.MeshBasicMaterial({
       map: glassRainTexture,
       transparent: true,
@@ -56,7 +63,7 @@ export class CarCabin {
       depthWrite: false,
       side: THREE.DoubleSide,
     });
-    this.disposables.push(trimDark, plasticMid, fabricMat, dashGlowMat, mirrorMat, this.chargerLedMat, this.rainGlassMat);
+    this.disposables.push(trimDark, plasticMid, fabricMat, dashGlowMat, mirrorMat, this.chargerLedMat, this.chargerCordMat, this.rainGlassMat);
 
     const addBox = (
       x: number,
@@ -117,6 +124,15 @@ export class CarCabin {
     addBox(1.22, -0.58, 0, 0.92, 0.44, 0.34, trimDark);
     addBox(0.95, -0.34, 0, 0.34, 0.06, 0.28, plasticMid);
     addBox(0.84, -0.31, 0, 0.04, 0.03, 0.09, this.chargerLedMat);
+    const cordCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0.84, -0.32, 0.02),
+      new THREE.Vector3(0.68, -0.22, 0.08),
+      new THREE.Vector3(0.42, -0.1, 0.02),
+      new THREE.Vector3(0.26, 0.06, -0.02),
+    ]);
+    const cordGeo = new THREE.TubeGeometry(cordCurve, 12, 0.012, 5, false);
+    this.disposables.push(cordGeo);
+    this.root.add(new THREE.Mesh(cordGeo, this.chargerCordMat));
     // Rear-view mirror hanging from top center
     addBox(1.88, 1.06, 0, 0.04, 0.18, 0.04, trimDark);
     addBox(1.86, 0.94, 0, 0.06, 0.14, 0.42, mirrorMat);
@@ -191,6 +207,8 @@ export class CarCabin {
     const pulseRate = inTunnel ? 7.8 : 2.2;
     this.streetLightSpill.intensity = (inTunnel ? 0.38 : 0.55) + Math.pow(Math.max(0, Math.sin(elapsed * pulseRate)), 4) * (inTunnel ? 1.35 : 0.95);
     this.chargerLedMat.color.setHex(chargerActive ? 0x34d399 : 0x64748b);
+    this.chargerCordMat.emissive.setHex(chargerActive ? 0x10b981 : 0x0f172a);
+    this.chargerCordMat.emissiveIntensity = chargerActive ? 0.38 + Math.sin(elapsed * 4.5) * 0.14 : 0.1;
 
     // Sweeping wipers when raining
     if (hasRain) {

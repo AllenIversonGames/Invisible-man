@@ -10,7 +10,7 @@ import {
   ArrowDown,
 } from 'lucide-react';
 import { THEME_LIST } from '../game/themes';
-import type { HudSnapshot, ParkourAction, ThemeId } from '../game/types';
+import type { DaydreamArea, HudSnapshot, ParkourAction, ThemeId } from '../game/types';
 
 interface HUDProps {
   hud: HudSnapshot;
@@ -22,6 +22,7 @@ interface HUDProps {
   onJump: () => void;
   onSlide: () => void;
   onLaneShift: (dir: -1 | 1) => void;
+  onSwitchDaydreamArea: (area: DaydreamArea) => void;
 }
 
 const ACTION_LABELS: Partial<Record<ParkourAction, string>> = {
@@ -44,6 +45,7 @@ export function HUD({
   onJump,
   onSlide,
   onLaneShift,
+  onSwitchDaydreamArea,
 }: HUDProps) {
   if (hud.phase !== 'playing') return null;
 
@@ -87,6 +89,31 @@ export function HUD({
               <span className="text-[11px] text-[#f4f1ea]/75 drop-shadow">
                 {hud.stage === 'side_powerlines' ? 'To Car Roof' : 'To Power Lines'}
               </span>
+            </div>
+          )}
+
+          {hud.mode === 'daydream' && (
+            <div className="pointer-events-auto inline-flex items-center gap-1 bg-[#0d1018]/80 p-1 rounded-md border border-[#f4f1ea]/12 w-fit">
+              {(
+                [
+                  { id: 'powerlines', label: 'Lines', active: hud.stage === 'side_powerlines' && hud.backdropMode === 'city' },
+                  { id: 'highway', label: 'Cars', active: hud.stage === 'front_highway' },
+                  { id: 'countryside', label: 'Country', active: hud.backdropMode === 'countryside' },
+                ] as const
+              ).map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => onSwitchDaydreamArea(item.id)}
+                  className={`px-2 py-0.5 rounded text-[11px] font-medium transition-colors cursor-pointer ${
+                    item.active
+                      ? 'bg-[#f59e0b] text-[#11131a]'
+                      : 'text-[#f4f1ea]/72 hover:text-[#f4f1ea]'
+                  }`}
+                >
+                  {item.label}
+                </button>
+              ))}
             </div>
           )}
         </div>

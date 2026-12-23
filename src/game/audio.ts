@@ -19,6 +19,7 @@ export class SoundEngine {
   private musicVol = 0.55;
   private sfxVol = 0.78;
   private timeScale = 1.0;
+  private tunnelMuffled = false;
 
   public unlock(): void {
     if (!this.ctx) {
@@ -61,15 +62,25 @@ export class SoundEngine {
     }
   }
 
-  /**
-   * Dreamy underwater filter + pitch drop while Slow-Mo Vision is active.
-   */
+  public setTunnelMuffle(active: boolean): void {
+    if (this.tunnelMuffled === active) return;
+    this.tunnelMuffled = active;
+    this.applyFilterCutoff();
+  }
+
+  private applyFilterCutoff(): void {
+    if (!this.ctx || !this.masterFilter) return;
+    const now = this.ctx.currentTime;
+    const slowCutoff = this.timeScale < 0.9 ? 650 + this.timeScale * 1200 : 18000;
+    const targetCutoff = this.tunnelMuffled ? Math.min(slowCutoff, 980) : slowCutoff;
+    this.masterFilter.frequency.setTargetAtTime(targetCutoff, now, 0.14);
+  }
+
   public setTimeScale(scale: number): void {
     this.timeScale = scale;
     if (!this.ctx || !this.masterFilter) return;
     const now = this.ctx.currentTime;
-    const targetCutoff = scale < 0.9 ? 650 + scale * 1200 : 18000;
-    this.masterFilter.frequency.setTargetAtTime(targetCutoff, now, 0.08);
+    this.applyFilterCutoff();
     if (this.carDrone) {
       this.carDrone.osc.frequency.setTargetAtTime(34 + scale * 22, now, 0.08);
     }

@@ -1,7 +1,7 @@
 {
   "name": "the-invisible-parkour-man",
   "private": true,
-  "version": "0.1.1-alpha",
+  "version": "0.1.2-alpha",
   "description": "A 3D side-window and highway parkour runner played from the backseat of a moving car.",
   "type": "module",
   "main": "electron/main.cjs",

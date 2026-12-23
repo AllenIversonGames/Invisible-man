@@ -1,13 +1,15 @@
 # TODO
 
-Phase 2 polish ideas and mobile build notes for the development track.
+Remaining Phase 2 polish ideas and mobile build notes.
 
-## Gameplay and Visual Polish
-- Tune countryside segment spacing so low fence runs and tall power-line spans alternate cleanly at return speed.
-- Add distant warm farmhouse windows and a faint twilight horizon star layer when `backdropMode` is `countryside`.
-- Add subtle tunnel exit light bloom and brief audio reverb/muffle when pulling under the concrete ceiling.
-- Make the middle-console charging cord selectable or animated on the 3D console mesh itself, not only in the phone overlay.
-- Save a checkpoint unlock flag in `PlayerProgress` once players reach the countryside stretch.
+## Completed in v0.1.2-alpha
+- Tuned countryside segment spacing and grounded opener overlap.
+- Added warm farmhouse windows and faint twilight horizon stars in `countryside`.
+- Added tunnel exit light glow and audio lowpass muffle under the concrete ceiling.
+- Added animated 3D middle-console charging cord mesh on `CarCabin`.
+- Added `reachedCountryside` checkpoint unlock in `PlayerProgress`.
+- Added countryside rotation in Endless Side Window and free area switching in Daydream Cruise.
+- Added the `Memory Trip` nostalgia theme.
 
 ## Mobile and Android APK Ideas
 - Package the compiled `dist/` bundle with Capacitor (`@capacitor/core` + `@capacitor/android`) or a Trusted Web Activity (TWA) rather than shipping a custom native engine rewrite.

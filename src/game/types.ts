@@ -22,7 +22,15 @@ export type BackdropMode = 'city' | 'countryside';
 
 export type TunnelPhase = 'entering' | 'phone' | 'plugged' | 'lookup';
 
-export type ThemeId = 'golden_dusk' | 'rainy_night' | 'vhs_2004' | 'amber_childhood' | 'early_dawn';
+export type DaydreamArea = 'powerlines' | 'highway' | 'countryside';
+
+export type ThemeId =
+  | 'golden_dusk'
+  | 'rainy_night'
+  | 'vhs_2004'
+  | 'amber_childhood'
+  | 'early_dawn'
+  | 'memory_trip';
 
 export type SurfaceType = 'wire' | 'roof' | 'wood' | 'metal' | 'car' | 'asphalt' | 'fence';
 
@@ -85,6 +93,7 @@ export interface PlayerProgress {
   totalCarHops: number;
   reachedHighway: boolean;
   reachedReturn: boolean;
+  reachedCountryside: boolean;
   settings: GameSettings;
 }
 

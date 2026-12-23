@@ -23,6 +23,7 @@ export function createDefaultProgress(): PlayerProgress {
     totalCarHops: 0,
     reachedHighway: false,
     reachedReturn: false,
+    reachedCountryside: false,
     settings: { ...DEFAULT_SETTINGS },
   };
 }

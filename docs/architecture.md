@@ -44,6 +44,6 @@ Holding `Shift`, `F`, or right-clicking drains `focusEnergy` and scales simulati
 
 ## Themes and Persistence
 
-`src/game/themes.ts` defines five lighting/fog/sky presets paired with CSS overlay classes implemented in `src/components/ThemeOverlay.tsx`. `Rainy Night` enables both the WebGL rain streaks and the animated windshield wipers.
+`src/game/themes.ts` defines six lighting/fog/sky presets paired with CSS overlay classes implemented in `src/components/ThemeOverlay.tsx`. `Rainy Night` enables both the WebGL rain streaks and the animated windshield wipers.
 
 High scores, totals, stage unlocks, and settings persist in `localStorage` under the key `invisible_parkour_man_window_v2` via `src/game/storage.ts`.

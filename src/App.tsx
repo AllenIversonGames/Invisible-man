@@ -122,6 +122,7 @@ export default function App() {
         onJump={() => engineRef.current?.triggerMobileJump()}
         onSlide={() => engineRef.current?.triggerMobileSlide()}
         onLaneShift={(dir) => engineRef.current?.shiftHighwayLane(dir)}
+        onSwitchDaydreamArea={(area) => engineRef.current?.switchDaydreamArea(area)}
       />
 
       {/* Menus, Theme picker, Settings, Pause & Summary */}
@@ -137,6 +138,10 @@ export default function App() {
         onSelectTheme={handleSelectTheme}
         onUpdateSettings={handleUpdateSettings}
         onResetProgress={() => engineRef.current?.resetAllProgress()}
+        onStartCountryside={() => {
+          setRunSummary(null);
+          engineRef.current?.startFromCountrysideCheckpoint();
+        }}
       />
     </div>
   );

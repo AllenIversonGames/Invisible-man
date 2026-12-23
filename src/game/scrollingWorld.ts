@@ -242,6 +242,7 @@ export function createScrollingWorld(textures: ProceduralTextureSet): ScrollingW
     countryTrees.push(tree);
   }
 
+  const matFarmWindow = trackMat(new THREE.MeshBasicMaterial({ color: 0xffd58a }));
   const countryProps: THREE.Group[] = [];
   for (let i = 0; i < 3; i++) {
     const farm = new THREE.Group();
@@ -253,6 +254,12 @@ export function createScrollingWorld(textures: ProceduralTextureSet): ScrollingW
     roof.rotation.y = Math.PI / 4;
     roof.position.set(0, 5.2, 0);
     farm.add(roof);
+    const winGeo = trackGeo(new THREE.PlaneGeometry(0.95, 0.8));
+    for (const wx of [-1.7, 1.4]) {
+      const win = new THREE.Mesh(winGeo, matFarmWindow);
+      win.position.set(wx, 2.25, 2.74);
+      farm.add(win);
+    }
     const silo = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(1.1, 1.1, 6.2, 8)), matSilo);
     silo.position.set(4.9, 3.1, -0.4);
     farm.add(silo);
@@ -260,6 +267,17 @@ export function createScrollingWorld(textures: ProceduralTextureSet): ScrollingW
     countrysideGroup.add(farm);
     countryProps.push(farm);
   }
+
+  const starPositions = new Float32Array(72 * 3);
+  for (let i = 0; i < 72; i++) {
+    starPositions[i * 3] = -90 + (i * 19.7) % 210;
+    starPositions[i * 3 + 1] = 11 + ((i * 7.3) % 22);
+    starPositions[i * 3 + 2] = -58 - (i % 4) * 9;
+  }
+  const starGeo = trackGeo(new THREE.BufferGeometry());
+  starGeo.setAttribute('position', new THREE.BufferAttribute(starPositions, 3));
+  const starMat = trackMat(new THREE.PointsMaterial({ color: 0xfde68a, size: 0.55, transparent: true, opacity: 0.42, sizeAttenuation: true }));
+  countrysideGroup.add(new THREE.Points(starGeo, starMat));
 
   const rightFences: THREE.Mesh[] = [];
   const postGeo = trackGeo(new THREE.BoxGeometry(0.18, 1.15, 0.18));
@@ -278,7 +296,19 @@ export function createScrollingWorld(textures: ProceduralTextureSet): ScrollingW
   tunnelShellRight.position.set(16, 4.1, 6.9);
   const tunnelCeiling = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(120, 0.8, 14.6)), matTunnelWall);
   tunnelCeiling.position.set(16, 8.0, 0);
-  tunnelGroup.add(tunnelShellLeft, tunnelShellRight, tunnelCeiling);
+  const tunnelExitGlowMat = trackMat(
+    new THREE.MeshBasicMaterial({
+      color: 0xffdfb0,
+      transparent: true,
+      opacity: 0.24,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    })
+  );
+  const tunnelExitGlow = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(14.0, 7.6)), tunnelExitGlowMat);
+  tunnelExitGlow.rotation.y = Math.PI / 2;
+  tunnelExitGlow.position.set(74, 3.9, 0);
+  tunnelGroup.add(tunnelShellLeft, tunnelShellRight, tunnelCeiling, tunnelExitGlow);
 
   const tunnelLights: THREE.Mesh[] = [];
   const tunnelLightGeo = trackGeo(new THREE.BoxGeometry(2.6, 0.14, 0.5));
@@ -301,8 +331,10 @@ export function createScrollingWorld(textures: ProceduralTextureSet): ScrollingW
 
     const rawRoll = p < 2 ? 0 : (p + (isReturnAct ? 1 : 0)) % 5;
     const kindRoll =
-      backdropMode === 'countryside' && (rawRoll === 1 || rawRoll === 2)
-        ? p % 3 === 0
+      backdropMode === 'countryside'
+        ? p < 2
+          ? 0
+          : p % 3 === 0
           ? 4
           : 0
         : rawRoll;
@@ -449,11 +481,17 @@ export function createScrollingWorld(textures: ProceduralTextureSet): ScrollingW
     sideSegments.forEach((s) => sideGroup.remove(s.mesh));
     sideSegments = [];
     patternIndex = 0;
-    let cursor = -16;
+    let cursor = backdropMode === 'countryside' ? -10 : -16;
     for (let i = 0; i < 8; i++) {
       const seg = makeSideSegment(cursor, isReturnAct);
       sideSegments.push(seg);
-      cursor = seg.xEnd + (i < 1 ? 0 : 2.6 + (i % 2) * 1.4);
+      const gap =
+        i < 2
+          ? 0
+          : backdropMode === 'countryside'
+          ? 2.0 + (i % 2) * 1.1
+          : 2.6 + (i % 2) * 1.4;
+      cursor = seg.xEnd + gap;
     }
   }
 
@@ -473,7 +511,12 @@ export function createScrollingWorld(textures: ProceduralTextureSet): ScrollingW
       const old = sideSegments.shift()!;
       sideGroup.remove(old.mesh);
       const last = sideSegments[sideSegments.length - 1];
-      const gap = isReturnAct ? 3.2 + Math.random() * 2.4 : 2.2 + Math.random() * 2.2;
+      const gap =
+        backdropMode === 'countryside'
+          ? 2.2 + Math.random() * 1.4
+          : isReturnAct
+          ? 3.2 + Math.random() * 2.4
+          : 2.2 + Math.random() * 2.2;
       sideSegments.push(makeSideSegment(last.xEnd + gap, isReturnAct));
     }
 

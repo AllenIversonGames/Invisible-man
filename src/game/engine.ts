@@ -9,6 +9,7 @@ import { createProceduralTextures, type ProceduralTextureSet } from './textures'
 import { THEMES } from './themes';
 import type {
   BackdropMode,
+  DaydreamArea,
   GameMode,
   GamePhase,
   GameSettings,
@@ -152,6 +153,7 @@ export class ParkourGameEngine {
   private coyoteTimer = 0;
   private jumpBufferTimer = 0;
   private highwayGraceTimer = 0;
+  private sideGraceTimer = 0;
   private slideTimer = 0;
   private vaultTimer = 0;
   private laneShiftTimer = 0;
@@ -359,8 +361,84 @@ export class ParkourGameEngine {
     this.tunnelPhase = null;
     this.tunnelTimer = 0;
     this.chargerConnected = false;
+    this.sideGraceTimer = 0;
+    this.sound.setTunnelMuffle(false);
     this.world.setBackdropMode('city');
     this.world.setTunnelActive(false);
+  }
+
+  public startFromCountrysideCheckpoint(): void {
+    this.sound.unlock();
+    this.startRun('story');
+    this.switchToCountrysideBackdrop();
+    this.stage = 'side_countryside';
+    this.stageStartDistance = 0;
+    this.distance = 0;
+    this.snapRunnerToSideGround(0.4);
+    this.sideGraceTimer = 2.8;
+    this.coyoteTimer = 0.35;
+    this.baseSpeed = 16.5;
+    this.showNotification('Countryside Checkpoint', 'Back on the quiet wire');
+    this.emitHud();
+  }
+
+  public switchDaydreamArea(area: DaydreamArea): void {
+    if (this.phase !== 'playing' || this.mode !== 'daydream') return;
+    this.sound.unlock();
+    this.sound.setTunnelMuffle(false);
+    this.world.setTunnelActive(false);
+    this.tunnelPhase = null;
+    this.tunnelTimer = 0;
+    this.sound.playStageShift();
+
+    if (area === 'highway') {
+      this.backdropMode = 'city';
+      this.world.setBackdropMode('city');
+      this.world.resetHighway();
+      this.world.setModeVisibility(false, true);
+      this.stage = 'front_highway';
+      this.camViewBlend = 1.0;
+      this.highwayLane = 0;
+      this.rX = 10.5;
+      this.rZ = 0.0;
+      this.rY = 1.58;
+      this.vY = 0;
+      this.grounded = true;
+      this.hasDoubleJump = true;
+      this.highwayGraceTimer = 2.8;
+      this.coyoteTimer = 0.35;
+    } else if (area === 'countryside') {
+      this.switchToCountrysideBackdrop();
+      this.stage = 'side_countryside';
+      this.camViewBlend = 0;
+      this.snapRunnerToSideGround(0.4);
+      this.sideGraceTimer = 2.8;
+      this.coyoteTimer = 0.35;
+    } else {
+      this.backdropMode = 'city';
+      this.world.setBackdropMode('city');
+      this.world.resetSideSegments(false);
+      this.world.setModeVisibility(true, false);
+      this.stage = 'side_powerlines';
+      this.camViewBlend = 0;
+      this.snapRunnerToSideGround(0.2);
+      this.sideGraceTimer = 2.8;
+      this.coyoteTimer = 0.35;
+    }
+    this.runner.resetScarfAt(new THREE.Vector3(this.rX, this.rY, this.rZ));
+    this.emitHud();
+  }
+
+  private snapRunnerToSideGround(x: number): void {
+    const surf = this.world.sampleSideSurfaceAt(x);
+    this.rX = x;
+    this.rZ = SIDE_LANE_Z;
+    this.rY = surf ? surf.y : 4.45;
+    this.shadowY = this.rY;
+    this.vY = 0;
+    this.grounded = true;
+    this.hasDoubleJump = true;
+    this.currentSurface = surf ? surf.segment.surfaceType : 'wire';
   }
 
   public advanceTunnelPhase(): void {
@@ -595,6 +673,11 @@ export class ParkourGameEngine {
     }
 
     if (!this.keys.has(code) && this.phase === 'playing') {
+      if (this.mode === 'daydream') {
+        if (code === 'Digit1') this.switchDaydreamArea('powerlines');
+        if (code === 'Digit2') this.switchDaydreamArea('highway');
+        if (code === 'Digit3') this.switchDaydreamArea('countryside');
+      }
       if (code === 'Space' || code === 'KeyW' || code === 'ArrowUp') {
         this.jumpBufferTimer = 0.16;
       }
@@ -894,6 +977,7 @@ export class ParkourGameEngine {
     if (this.vaultTimer > 0) this.vaultTimer -= simDt;
     if (this.jumpBufferTimer > 0) this.jumpBufferTimer -= simDt;
     if (this.coyoteTimer > 0) this.coyoteTimer -= simDt;
+    if (this.sideGraceTimer > 0) this.sideGraceTimer -= simDt;
 
     const jumpHeld = this.keys.has('Space') || this.keys.has('KeyW') || this.keys.has('ArrowUp');
 
@@ -1008,12 +1092,12 @@ export class ParkourGameEngine {
       this.coyoteTimer = 0.14;
     }
 
-    // Street fallback (Daydream bounces cleanly; Story/Endless ends run or recovers gracefully!)
     if (this.rY <= 0.15) {
-      if (this.mode === 'daydream') {
-        this.rY = 0.2;
-        this.vY = 14.5;
+      if (this.mode === 'daydream' || this.sideGraceTimer > 0) {
+        this.rY = 0.25;
+        this.vY = 14.8;
         this.hasDoubleJump = true;
+        this.coyoteTimer = 0.28;
         this.sound.playJump(true);
         this.runner.spawnBurst(new THREE.Vector3(this.rX, 0.2, this.rZ), 'ring', 1);
       } else {
@@ -1058,6 +1142,25 @@ export class ParkourGameEngine {
     );
 
     if (
+      this.mode === 'side_endless' &&
+      this.distance - this.stageStartDistance >= 260
+    ) {
+      this.stageStartDistance = this.distance;
+      const nextMode: BackdropMode = this.backdropMode === 'city' ? 'countryside' : 'city';
+      this.backdropMode = nextMode;
+      this.world.setBackdropMode(nextMode);
+      this.world.resetSideSegments(nextMode === 'countryside');
+      this.snapRunnerToSideGround(this.rX);
+      this.sideGraceTimer = 2.6;
+      this.coyoteTimer = 0.3;
+      this.sound.playStageShift();
+      this.showNotification(
+        nextMode === 'countryside' ? 'Countryside Line' : 'Back in the City',
+        nextMode === 'countryside' ? 'Rolling hills ahead' : 'Neon skyline returns'
+      );
+    }
+
+    if (
       this.mode === 'story' &&
       this.distance - this.stageStartDistance >= STAGE_LENGTH_METERS
     ) {
@@ -1079,6 +1182,7 @@ export class ParkourGameEngine {
         this.slowMoToggled = false;
         this.timeScale = 1.0;
         this.sound.setTimeScale(1.0);
+        this.sound.setTunnelMuffle(true);
         this.sound.setWireGrind(false);
         this.sound.playStageShift();
         this.world.setModeVisibility(false, false);
@@ -1088,10 +1192,10 @@ export class ParkourGameEngine {
   }
 
   private switchToCountrysideBackdrop(): void {
-    if (this.backdropMode === 'countryside') return;
     this.backdropMode = 'countryside';
     this.world.setBackdropMode('countryside');
     this.world.setTunnelActive(false);
+    this.sound.setTunnelMuffle(false);
     this.world.resetSideSegments(true);
     this.world.setModeVisibility(true, false);
   }
@@ -1103,12 +1207,13 @@ export class ParkourGameEngine {
     this.tunnelPhase = null;
     this.tunnelTimer = 0;
     this.camViewBlend = 0;
-    this.rX = 0.4;
-    this.rZ = SIDE_LANE_Z;
-    this.rY = 4.6;
-    this.vY = 0;
-    this.grounded = true;
-    this.hasDoubleJump = true;
+    this.snapRunnerToSideGround(0.4);
+    this.sideGraceTimer = 3.0;
+    this.coyoteTimer = 0.35;
+    this.progress.reachedCountryside = true;
+    saveProgress(this.progress);
+    this.callbacks.onProgressChange(this.progress);
+    this.runner.resetScarfAt(new THREE.Vector3(this.rX, this.rY, this.rZ));
     this.showNotification('Countryside Line', 'Fresh charge. Still running.');
   }
 
@@ -1140,7 +1245,7 @@ export class ParkourGameEngine {
       this.world.updateSide(15.0 * simDt, this.realElapsed, true);
       this.camViewBlend = THREE.MathUtils.damp(this.camViewBlend, 0.0, 4.2, realDt);
       const surf = this.world.sampleSideSurfaceAt(0.4);
-      const ry = surf ? surf.y : 4.4;
+      const ry = surf ? surf.y : 4.45;
       this.runner.root.position.set(0.4, ry, SIDE_LANE_Z);
       this.runner.root.rotation.set(0, Math.PI / 2, 0);
       this.runner.update(simDt, this.realElapsed, 'sprint', 15, 0, ry, 0, _windTrail.set(-1, 0, 0));
@@ -1519,6 +1624,9 @@ export class ParkourGameEngine {
 
   private getContextHint(): string | null {
     if (!this.progress.settings.showHints || this.phase !== 'playing') return null;
+    if (this.mode === 'daydream') {
+      return '1 Lines · 2 Cars · 3 Country · Space jump · Shift slow-mo';
+    }
     if (this.stage === 'front_highway') return 'A/D switch lanes · Space jump cars · Shift slow-mo';
     if (this.stage === 'side_powerlines' || this.stage === 'side_return' || this.stage === 'side_countryside') {
       return 'Space jump · S/C slide · Hold Shift/F for slow-mo vision';

@@ -30,6 +30,9 @@ You can switch visual overlays and lighting at any time from the menu or in-game
 - VHS 2004
 - Amber Memory
 - Early Dawn
+- Memory Trip (hazy dreamy twilight overlay)
+
+In Daydream Cruise, press `1`, `2`, or `3` (or click the compact switcher in the top-left corner) to swap freely between city power lines, highway car hopping, and the countryside line.
 
 ## Local Setup
 
@@ -59,12 +62,13 @@ src/
     IntroSplash.tsx        Phone battery shutdown intro overlay
     Menus.tsx              Title screen, pause menu, settings, run summary
     ThemeOverlay.tsx       Screen-space CSS overlays per theme
+    TunnelChargerOverlay.tsx Tunnel and middle-console charger cutscene UI
   game/
     audio.ts               Web Audio synth, footsteps, wind, rain, slow-mo warp
-    cabin.ts               3D car interior, dashboard, side/front glass, wipers
+    cabin.ts               3D car interior, dashboard, console cord, wipers
     character.ts           Articulated InvisibleRunner rig, scarf, particles
     engine.ts              Main loop, physics, camera blend, input, transitions
-    scrollingWorld.ts      Pooled side segments, highway traffic, overhead signs
+    scrollingWorld.ts      Pooled side segments, highway traffic, tunnel, countryside
     storage.ts             localStorage read/write helpers for records and settings
     textures.ts            Procedural canvas textures for brick, asphalt, signs
     themes.ts              Color, lighting, fog, and overlay definitions
@@ -89,4 +93,4 @@ If you want to build this out into a larger game, start with:
 - [TODO](TODO.md)
 - [Optional Model Training Rules](docs/optional/model-training-rules.md)
 
-Note: This codebase is currently on `v0.1.1-alpha`, focused on the window-view loop, highway transition, and tunnel to countryside follow-up.
+Note: This codebase is currently on `v0.1.2-alpha`, with the grounded tunnel-to-countryside checkpoint, Endless countryside cycling, Daydream free area swap, and the Memory Trip theme.

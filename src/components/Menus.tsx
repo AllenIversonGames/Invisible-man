@@ -8,6 +8,7 @@ import {
   Film,
   Palette,
   RotateCcw,
+  Trees,
   X,
 } from 'lucide-react';
 import { THEME_LIST } from '../game/themes';
@@ -34,6 +35,7 @@ interface MenusProps {
   onSelectTheme: (theme: ThemeId) => void;
   onUpdateSettings: (partial: Partial<GameSettings>) => void;
   onResetProgress: () => void;
+  onStartCountryside: () => void;
 }
 
 export function Menus({
@@ -48,6 +50,7 @@ export function Menus({
   onSelectTheme,
   onUpdateSettings,
   onResetProgress,
+  onStartCountryside,
 }: MenusProps) {
   const [panel, setPanel] = useState<MenuPanel>('home');
   const [confirmReset, setConfirmReset] = useState(false);
@@ -391,6 +394,19 @@ export function Menus({
                 </span>
               </button>
 
+              {progress.reachedCountryside && (
+                <button
+                  type="button"
+                  onClick={onStartCountryside}
+                  className="flex items-center justify-between px-4 py-2.5 rounded-md bg-[#141824]/90 border border-[#f4f1ea]/14 text-[#f4f1ea] text-sm font-medium hover:bg-[#202638] transition-colors cursor-pointer"
+                >
+                  <span className="inline-flex items-center gap-2.5">
+                    <Trees className="w-4 h-4 text-[#86efac]" />
+                    Countryside Checkpoint
+                  </span>
+                </button>
+              )}
+
               <button
                 type="button"
                 onClick={() => onStartRun('daydream')}
@@ -400,7 +416,7 @@ export function Menus({
                   <CloudSun className="w-4 h-4 text-[#7dd3fc]" />
                   Daydream Cruise
                 </span>
-                <span className="text-[11px] text-[#f4f1ea]/55">No fail · ∞ Slow-Mo</span>
+                <span className="text-[11px] text-[#f4f1ea]/55">Free swap · ∞ Slow-Mo</span>
               </button>
             </div>
 

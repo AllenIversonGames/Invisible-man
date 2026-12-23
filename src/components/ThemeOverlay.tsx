@@ -43,11 +43,14 @@ export function ThemeOverlay({ theme, slowMoActive, timeScale, roofImpact }: The
         </div>
       )}
 
-      {/* Subtle camcorder tape corner label for VHS 2004 */}
       {theme === 'vhs_2004' && (
         <div className="fixed bottom-4 left-4 text-[11px] font-mono tabular-nums text-[#f4f1ea]/65 tracking-wider">
           SP · OCT 24 2004 · 18:48
         </div>
+      )}
+
+      {theme === 'memory_trip' && (
+        <div className="memory-haze-layer absolute inset-0 pointer-events-none" />
       )}
 
       {/* Dreamy Slow-Mo Vision focus edge vignette */}

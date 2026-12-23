@@ -9,15 +9,16 @@ This repository includes a small Electron wrapper (`electron/main.cjs`) and buil
 ## Automatic Builds on Push
 
 The workflow at `.github/workflows/release-exe.yml` runs on `windows-latest`:
-- Push to `main`: builds `dist/` and creates a portable `.exe` uploaded as a workflow artifact.
-- Push a tag matching `v*` (for example `v0.1.1-alpha`): builds the portable `.exe`, uploads it as an artifact, and attaches it to a GitHub Release for that tag. Tags containing a hyphen are marked as pre-releases automatically.
+- Push to `main` or `dev`: builds `dist/` and creates a portable `.exe` uploaded as a branch-named workflow artifact.
+- Push a tag matching `v*` (for example `v0.1.2-alpha`): builds the portable `.exe`, uploads it as an artifact, and attaches it to a GitHub Release for that tag. Tags containing a hyphen are marked as pre-releases automatically and do not overwrite Latest.
 - Manual run: open the Actions tab in GitHub and trigger `Build Windows EXE` via `workflow_dispatch`.
 
 Example pre-release tag:
 
 ```bash
-git tag v0.1.1-alpha
-git push origin v0.1.1-alpha
+git push origin dev
+git tag v0.1.2-alpha
+git push origin v0.1.2-alpha
 ```
 
 ## How the Desktop Wrapper Works

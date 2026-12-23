@@ -116,6 +116,29 @@ export const THEMES: Record<ThemeId, ThemeConfig> = {
     hasWipers: false,
     overlayClass: 'theme-overlay-dawn',
   },
+  memory_trip: {
+    id: 'memory_trip',
+    name: 'Memory Trip',
+    subtitle: 'Hazy dreamy twilight',
+    swatch: '#c4b5fd',
+    skyTop: 0x262040,
+    skyMid: 0x68568a,
+    skyHorizon: 0xd9a7c7,
+    skyGlow: 0xfff0e6,
+    fogColor: 0x6e5f85,
+    fogDensity: 0.0112,
+    keyLightColor: 0xffe0d6,
+    keyLightIntensity: 1.78,
+    hemiSky: 0xd6c9f0,
+    hemiGround: 0x3c2e48,
+    hemiIntensity: 0.98,
+    rimColor: 0xa5f3fc,
+    rimIntensity: 0.72,
+    lampColor: 0xffe6cc,
+    hasRain: false,
+    hasWipers: false,
+    overlayClass: 'theme-overlay-memory',
+  },
 };
 
 export const THEME_LIST: ThemeConfig[] = [
@@ -124,4 +147,5 @@ export const THEME_LIST: ThemeConfig[] = [
   THEMES.vhs_2004,
   THEMES.amber_childhood,
   THEMES.early_dawn,
+  THEMES.memory_trip,
 ];
