@@ -1,0 +1,16 @@
+appId: com.invisibleparkourman.game
+productName: The Invisible Parkour Man
+directories:
+  output: release
+files:
+  - dist/**/*
+  - electron/**/*
+  - package.json
+asar: true
+win:
+  target:
+    - target: portable
+      arch:
+        - x64
+portable:
+  artifactName: The-Invisible-Parkour-Man-${version}-win-x64.exe

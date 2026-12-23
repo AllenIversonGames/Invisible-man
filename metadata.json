@@ -1,0 +1,6 @@
+{
+  "name": "The Invisible Parkour Man",
+  "description": "A 3D urban parkour adventure starring the mysterious invisible runner you imagined racing outside your car window at dusk.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
