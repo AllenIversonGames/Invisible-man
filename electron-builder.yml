@@ -1,13 +1,17 @@
 appId: com.invisibleparkourman.game
 productName: The Invisible Parkour Man
+compression: maximum
 directories:
   output: release
 files:
   - dist/**/*
   - electron/**/*
   - package.json
+  - "!node_modules/**/*"
 asar: true
+publish: null
 win:
+  executableName: The-Invisible-Parkour-Man
   target:
     - target: portable
       arch:

@@ -2,8 +2,12 @@
   "name": "the-invisible-parkour-man",
   "private": true,
   "version": "0.1.0-test",
+  "description": "A 3D side-window and highway parkour runner played from the backseat of a moving car.",
   "type": "module",
   "main": "electron/main.cjs",
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
     "dev": "vite --port=3000 --host=0.0.0.0",
     "build": "vite build",
@@ -24,10 +28,7 @@
     "@types/react-dom": "^19.3.0",
     "@types/three": "^0.188.0",
     "@vitejs/plugin-react": "^6.1.1",
-    "autoprefixer": "^10.4.21",
-    "esbuild": "^0.25.0",
     "tailwindcss": "^4.3.3",
-    "tsx": "^4.21.0",
     "typescript": "^7.0.2",
     "vite": "^8.3.0"
   }

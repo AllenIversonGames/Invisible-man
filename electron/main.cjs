@@ -23,15 +23,28 @@ const MIME_TYPES = {
 };
 
 let server = null;
+let mainWindow = null;
 
 function resolveSafeFile(urlPath) {
-  const cleanPath = decodeURIComponent((urlPath || '/').split('?')[0]);
+  let cleanPath;
+  try {
+    cleanPath = decodeURIComponent((urlPath || '/').split('?')[0]);
+  } catch {
+    return null;
+  }
   const target = cleanPath === '/' ? 'index.html' : cleanPath.replace(/^\/+/, '');
   const fullPath = path.resolve(DIST_DIR, target);
   if (!fullPath.startsWith(DIST_DIR + path.sep) && fullPath !== path.join(DIST_DIR, 'index.html')) {
     return null;
   }
   return fullPath;
+}
+
+function stopStaticServer() {
+  if (server) {
+    server.close();
+    server = null;
+  }
 }
 
 function startStaticServer() {
@@ -43,8 +56,15 @@ function startStaticServer() {
         return;
       }
 
-      let filePath = resolveSafeFile(req.url);
-      if (!filePath || !fs.existsSync(filePath) || fs.statSync(filePath).isDirectory()) {
+      const resolved = resolveSafeFile(req.url);
+      if (!resolved) {
+        res.writeHead(400);
+        res.end('Bad request');
+        return;
+      }
+
+      let filePath = resolved;
+      if (!fs.existsSync(filePath) || fs.statSync(filePath).isDirectory()) {
         filePath = path.join(DIST_DIR, 'index.html');
       }
 
@@ -94,19 +114,42 @@ async function createWindow() {
     },
   });
 
+  mainWindow = win;
+  win.on('closed', () => {
+    mainWindow = null;
+  });
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  win.webContents.on('will-navigate', (event, targetUrl) => {
+    if (!targetUrl.startsWith(started.url)) {
+      event.preventDefault();
+    }
+  });
   await win.loadURL(started.url);
 }
 
-app.whenReady().then(createWindow).catch((err) => {
-  console.error(err);
+const gotLock = app.requestSingleInstanceLock();
+if (!gotLock) {
   app.quit();
-});
+} else {
+  app.setAppUserModelId('com.invisibleparkourman.game');
 
-app.on('window-all-closed', () => {
-  if (server) {
-    server.close();
-    server = null;
-  }
-  app.quit();
-});
+  app.on('second-instance', () => {
+    if (mainWindow) {
+      if (mainWindow.isMinimized()) mainWindow.restore();
+      mainWindow.focus();
+    }
+  });
+
+  app.whenReady().then(createWindow).catch((err) => {
+    console.error(err);
+    stopStaticServer();
+    app.quit();
+  });
+
+  app.on('before-quit', stopStaticServer);
+
+  app.on('window-all-closed', () => {
+    stopStaticServer();
+    app.quit();
+  });
+}

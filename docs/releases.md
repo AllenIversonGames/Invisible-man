@@ -32,9 +32,10 @@ If you want to produce the `.exe` on your own machine without pushing to GitHub:
 
 ```bash
 npm install
+npm run lint
 npm run build
 npm install --no-save electron electron-builder
-npx electron-builder --win portable --config electron-builder.yml
+npx electron-builder --win portable --config electron-builder.yml --publish never
 ```
 
 The output file will appear inside `release/`.
