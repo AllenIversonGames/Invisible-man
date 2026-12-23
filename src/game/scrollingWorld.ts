@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { ProceduralTextureSet } from './textures';
-import type { SurfaceType } from './types';
+import type { BackdropMode, SurfaceType } from './types';
 
 export interface SideSegment {
   id: number;
@@ -66,6 +66,9 @@ export interface ScrollingWorld {
     footY: number
   ) => { vehicle: HighwayVehicle; y: number } | null;
   setModeVisibility: (showSide: boolean, showHighway: boolean) => void;
+  setBackdropMode: (mode: BackdropMode) => void;
+  setTunnelActive: (active: boolean) => void;
+  updateTunnel: (scrollDx: number) => void;
   setLampColor: (hex: number) => void;
   dispose: () => void;
 }
@@ -82,7 +85,14 @@ export function createScrollingWorld(textures: ProceduralTextureSet): ScrollingW
   const sideGroup = new THREE.Group();
   const highwayGroup = new THREE.Group();
   const backdropGroup = new THREE.Group();
-  group.add(backdropGroup, sideGroup, highwayGroup);
+  const cityBackdropGroup = new THREE.Group();
+  const countrysideGroup = new THREE.Group();
+  const tunnelGroup = new THREE.Group();
+  countrysideGroup.visible = false;
+  tunnelGroup.visible = false;
+  backdropGroup.add(cityBackdropGroup, countrysideGroup);
+  group.add(backdropGroup, sideGroup, highwayGroup, tunnelGroup);
+  let backdropMode: BackdropMode = 'city';
 
   const geos: THREE.BufferGeometry[] = [];
   const mats: THREE.Material[] = [];
@@ -180,11 +190,10 @@ export function createScrollingWorld(textures: ProceduralTextureSet): ScrollingW
     const d = 8 + (i % 3) * 3;
     m.scale.set(w, h, d);
     m.position.set(-36 + i * 11, h / 2, -24 - (i % 3) * 8);
-    backdropGroup.add(m);
+    cityBackdropGroup.add(m);
     bgBuildings.push(m);
   }
 
-  // Right-side highway backdrop buildings so front windshield feels enclosed in a real city corridor
   const rightBuildings: THREE.Mesh[] = [];
   for (let i = 0; i < 18; i++) {
     const m = new THREE.Mesh(bgGeo, i % 2 === 0 ? matBrick : matBrickDark);
@@ -192,8 +201,92 @@ export function createScrollingWorld(textures: ProceduralTextureSet): ScrollingW
     const h = 10 + ((i * 5) % 5) * 4.5;
     m.scale.set(w, h, 8);
     m.position.set(-20 + i * 14, h / 2, 16 + (i % 2) * 5);
-    backdropGroup.add(m);
+    cityBackdropGroup.add(m);
     rightBuildings.push(m);
+  }
+
+  const matHillFar = trackMat(new THREE.MeshStandardMaterial({ color: 0x202b24, roughness: 0.98 }));
+  const matHillNear = trackMat(new THREE.MeshStandardMaterial({ color: 0x283629, roughness: 0.96 }));
+  const matTree = trackMat(new THREE.MeshStandardMaterial({ color: 0x1a261e, roughness: 0.95 }));
+  const matBarn = trackMat(new THREE.MeshStandardMaterial({ color: 0x4b2926, roughness: 0.9 }));
+  const matSilo = trackMat(new THREE.MeshStandardMaterial({ color: 0x626770, roughness: 0.72, metalness: 0.25 }));
+
+  const countryHills: THREE.Mesh[] = [];
+  const hillGeo = trackGeo(new THREE.SphereGeometry(1, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.5));
+  for (let i = 0; i < 14; i++) {
+    const near = i % 2 === 0;
+    const h = new THREE.Mesh(hillGeo, near ? matHillNear : matHillFar);
+    const rx = near ? 18 + (i % 3) * 6 : 28 + (i % 4) * 8;
+    const ry = near ? 5.2 + (i % 3) * 1.8 : 9.5 + (i % 3) * 2.8;
+    h.scale.set(rx, ry, 14);
+    h.position.set(-40 + i * 22, -0.5, near ? -24 : -42);
+    countrysideGroup.add(h);
+    countryHills.push(h);
+  }
+
+  const countryTrees: THREE.Group[] = [];
+  const trunkGeo = trackGeo(new THREE.CylinderGeometry(0.16, 0.22, 1.8, 5));
+  const crownGeo = trackGeo(new THREE.ConeGeometry(1.4, 3.8, 6));
+  for (let i = 0; i < 26; i++) {
+    const tree = new THREE.Group();
+    const trunk = new THREE.Mesh(trunkGeo, matPole);
+    trunk.position.y = 0.9;
+    tree.add(trunk);
+    const crown = new THREE.Mesh(crownGeo, matTree);
+    crown.position.y = 3.2;
+    tree.add(crown);
+    const s = 0.8 + (i % 4) * 0.28;
+    tree.scale.setScalar(s);
+    tree.position.set(-34 + i * 9.5, 0, -14 - (i % 3) * 4.5);
+    countrysideGroup.add(tree);
+    countryTrees.push(tree);
+  }
+
+  const countryProps: THREE.Group[] = [];
+  for (let i = 0; i < 3; i++) {
+    const farm = new THREE.Group();
+    const barn = new THREE.Mesh(bgGeo, matBarn);
+    barn.scale.set(7.2, 4.2, 5.4);
+    barn.position.set(0, 2.1, 0);
+    farm.add(barn);
+    const roof = new THREE.Mesh(trackGeo(new THREE.ConeGeometry(4.8, 2.6, 4)), matConcrete);
+    roof.rotation.y = Math.PI / 4;
+    roof.position.set(0, 5.2, 0);
+    farm.add(roof);
+    const silo = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(1.1, 1.1, 6.2, 8)), matSilo);
+    silo.position.set(4.9, 3.1, -0.4);
+    farm.add(silo);
+    farm.position.set(-10 + i * 74, 0, -22 - (i % 2) * 5);
+    countrysideGroup.add(farm);
+    countryProps.push(farm);
+  }
+
+  const rightFences: THREE.Mesh[] = [];
+  const postGeo = trackGeo(new THREE.BoxGeometry(0.18, 1.15, 0.18));
+  for (let i = 0; i < 24; i++) {
+    const p = new THREE.Mesh(postGeo, matWood);
+    p.position.set(-24 + i * 6.5, 0.57, 7.6);
+    countrysideGroup.add(p);
+    rightFences.push(p);
+  }
+
+  const matTunnelWall = trackMat(new THREE.MeshStandardMaterial({ color: 0x1c1f28, roughness: 0.92, metalness: 0.08 }));
+  const matTunnelLight = trackMat(new THREE.MeshBasicMaterial({ color: 0xffc275 }));
+  const tunnelShellLeft = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(120, 8.2, 0.8)), matTunnelWall);
+  tunnelShellLeft.position.set(16, 4.1, -6.9);
+  const tunnelShellRight = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(120, 8.2, 0.8)), matTunnelWall);
+  tunnelShellRight.position.set(16, 4.1, 6.9);
+  const tunnelCeiling = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(120, 0.8, 14.6)), matTunnelWall);
+  tunnelCeiling.position.set(16, 8.0, 0);
+  tunnelGroup.add(tunnelShellLeft, tunnelShellRight, tunnelCeiling);
+
+  const tunnelLights: THREE.Mesh[] = [];
+  const tunnelLightGeo = trackGeo(new THREE.BoxGeometry(2.6, 0.14, 0.5));
+  for (let i = 0; i < 12; i++) {
+    const strip = new THREE.Mesh(tunnelLightGeo, matTunnelLight);
+    strip.position.set(-24 + i * 10, 7.42, 0);
+    tunnelGroup.add(strip);
+    tunnelLights.push(strip);
   }
 
   // === SIDE-WINDOW PARKOUR SEGMENTS ===
@@ -206,8 +299,13 @@ export function createScrollingWorld(textures: ProceduralTextureSet): ScrollingW
     const mesh = new THREE.Group();
     const id = nextSegId++;
 
-    // Alternate thoughtfully between iconic Power Lines, Rooftops, Bus/Garage Deck, & Fence Vault Strips!
-    const kindRoll = p < 2 ? 0 : (p + (isReturnAct ? 1 : 0)) % 5;
+    const rawRoll = p < 2 ? 0 : (p + (isReturnAct ? 1 : 0)) % 5;
+    const kindRoll =
+      backdropMode === 'countryside' && (rawRoll === 1 || rawRoll === 2)
+        ? p % 3 === 0
+          ? 4
+          : 0
+        : rawRoll;
 
     let length = 14;
     let surfaceY = 4.2;
@@ -618,19 +716,58 @@ export function createScrollingWorld(textures: ProceduralTextureSet): ScrollingW
       l.position.x -= scrollDx;
       if (l.position.x < -30) l.position.x += 180;
     }
-    for (const b of bgBuildings) {
-      b.position.x -= scrollDx * 0.42; // Parallax depth!
-      if (b.position.x < -55) b.position.x += 264;
+    if (backdropMode === 'city') {
+      for (const b of bgBuildings) {
+        b.position.x -= scrollDx * 0.42;
+        if (b.position.x < -55) b.position.x += 264;
+      }
+      for (const b of rightBuildings) {
+        b.position.x -= scrollDx * 0.48;
+        if (b.position.x < -35) b.position.x += 252;
+      }
+    } else {
+      for (const h of countryHills) {
+        h.position.x -= scrollDx * 0.22;
+        if (h.position.x < -68) h.position.x += 308;
+      }
+      for (const t of countryTrees) {
+        t.position.x -= scrollDx * 0.52;
+        if (t.position.x < -46) t.position.x += 247;
+      }
+      for (const f of countryProps) {
+        f.position.x -= scrollDx * 0.36;
+        if (f.position.x < -48) f.position.x += 222;
+      }
+      for (const p of rightFences) {
+        p.position.x -= scrollDx;
+        if (p.position.x < -32) p.position.x += 156;
+      }
     }
-    for (const b of rightBuildings) {
-      b.position.x -= scrollDx * 0.48;
-      if (b.position.x < -35) b.position.x += 252;
+  }
+
+  function updateTunnel(scrollDx: number): void {
+    for (const s of tunnelLights) {
+      s.position.x -= scrollDx;
+      if (s.position.x < -28) s.position.x += 120;
     }
   }
 
   function setModeVisibility(showSide: boolean, showHighway: boolean): void {
     sideGroup.visible = showSide;
     highwayGroup.visible = showHighway;
+  }
+
+  function setBackdropMode(mode: BackdropMode): void {
+    backdropMode = mode;
+    cityBackdropGroup.visible = mode === 'city';
+    countrysideGroup.visible = mode === 'countryside';
+    for (const l of lamps) {
+      l.visible = mode === 'city';
+    }
+  }
+
+  function setTunnelActive(active: boolean): void {
+    tunnelGroup.visible = active;
   }
 
   function setLampColor(hex: number): void {
@@ -657,6 +794,9 @@ export function createScrollingWorld(textures: ProceduralTextureSet): ScrollingW
     sampleSideSurfaceAt,
     getHighwaySurfaceAt,
     setModeVisibility,
+    setBackdropMode,
+    setTunnelActive,
+    updateTunnel,
     setLampColor,
     dispose,
   };

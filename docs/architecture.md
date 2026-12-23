@@ -14,14 +14,17 @@ On hardware GPUs it schedules frames with `requestAnimationFrame`. When `detectS
 - `0.0`: looking out the left side window toward `SIDE_LANE_Z` (`-7.2`)
 - `1.0`: looking forward through the windshield across three highway lanes (`HIGHWAY_LANE_ZS` at `-3.2`, `0.0`, `3.2`)
 
-During `transition_to_front`, the runner jumps off the side power line, lands on the car roof (triggering cabin shake, dust, and `playRoofThud`), and leaps off the hood while `camViewBlend` eases from `0` to `1`. `transition_to_side` reverses the sequence to bring the player back to the skyline wires.
+During `transition_to_front`, the runner jumps off the side power line, lands on the car roof (triggering cabin shake, dust, and `playRoofThud`), and leaps off the hood while `camViewBlend` eases from `0` to `1` and the camera tilts slightly up and forward. `transition_to_side` reverses the sequence to bring the player back to the skyline wires.
+
+After `side_return` in Story mode, `tunnel_charger` pulls the car through a concrete tunnel enclosure (`tunnelGroup`), tilts the camera toward the center console while the dead phone plugs in (`chargerLedMat` switches from slate to green), then swaps `backdropMode` from `city` to `countryside` before resuming side-window running in `side_countryside`.
 
 ## Scrolling World
 
 `src/game/scrollingWorld.ts` pools geometry so gameplay does not allocate new meshes mid-run:
-- `SideSegment`: power lines (with catenary sag), brick rooftops, wooden planks, and fences. Each segment can carry one `vault` or `slide` obstacle and one collectible echo.
+- `SideSegment`: power lines (with catenary sag), brick rooftops, wooden planks, and fences. In `countryside` mode, apartment and warehouse rolls swap to open power-line and fence segments.
 - `HighwayVehicle`: five vehicle archetypes (`sedan`, `suv`, `taxi`, `van`, `truck`) moving along `-X` relative to the player car.
 - `HighwayOverheadSign`: gantry signs that require sliding when riding tall vehicles.
+- `cityBackdropGroup`, `countrysideGroup`, and `tunnelGroup`: toggled cleanly by `setBackdropMode` and `setTunnelActive` with no mid-run allocations.
 
 Collision uses deterministic helper functions instead of a heavy physics engine:
 - `sampleSideSurfaceAt(x)` returns the active side segment and exact wire/roof Y coordinate at `x`.

@@ -3,6 +3,7 @@ import { HUD } from './components/HUD';
 import { IntroSplash } from './components/IntroSplash';
 import { Menus } from './components/Menus';
 import { ThemeOverlay } from './components/ThemeOverlay';
+import { TunnelChargerOverlay } from './components/TunnelChargerOverlay';
 import { ParkourGameEngine } from './game/engine';
 import { createDefaultProgress } from './game/storage';
 import type {
@@ -38,6 +39,9 @@ const INITIAL_HUD: HudSnapshot = {
   highwayLane: 0,
   roofImpact: 0,
   wipersActive: false,
+  tunnelPhase: null,
+  tunnelProgress: 0,
+  backdropMode: 'city',
 };
 
 export default function App() {
@@ -99,6 +103,12 @@ export default function App() {
         progress={hud.introProgress}
         onAdvance={() => engineRef.current?.advanceIntroPhase()}
         onSkip={() => engineRef.current?.skipIntro()}
+      />
+
+      <TunnelChargerOverlay
+        tunnelPhase={phase === 'playing' ? hud.tunnelPhase : null}
+        progress={hud.tunnelProgress}
+        onAdvance={() => engineRef.current?.advanceTunnelPhase()}
       />
 
       {/* In-game HUD */}

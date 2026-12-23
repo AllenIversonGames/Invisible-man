@@ -8,6 +8,7 @@ import { clearProgress, loadProgress, saveProgress } from './storage';
 import { createProceduralTextures, type ProceduralTextureSet } from './textures';
 import { THEMES } from './themes';
 import type {
+  BackdropMode,
   GameMode,
   GamePhase,
   GameSettings,
@@ -18,6 +19,7 @@ import type {
   StageKind,
   SurfaceType,
   ThemeId,
+  TunnelPhase,
 } from './types';
 
 export interface EngineCallbacks {
@@ -123,8 +125,11 @@ export class ParkourGameEngine {
   private transitionTimer = 0;
   private roofImpact = 0;
   private roofThudPlayed = false;
+  private backdropMode: BackdropMode = 'city';
+  private tunnelPhase: TunnelPhase | null = null;
+  private tunnelTimer = 0;
+  private chargerConnected = false;
 
-  // Camera blend (0 = looking out LEFT SIDE WINDOW -Z, 1 = looking out FRONT WINDSHIELD +X)
   private camViewBlend = 0;
   private camShake = 0;
 
@@ -321,6 +326,7 @@ export class ParkourGameEngine {
     this.phoneDiePlayed = false;
     this.camViewBlend = 0;
     this.stage = 'side_powerlines';
+    this.resetWorldAtmosphere();
     this.world.setModeVisibility(true, false);
     this.world.resetSideSegments(false);
     this.sound.setCarAmbient(false);
@@ -339,11 +345,42 @@ export class ParkourGameEngine {
     this.sound.setWireGrind(false);
     this.stage = 'side_powerlines';
     this.camViewBlend = 0;
+    this.resetWorldAtmosphere();
     this.world.setModeVisibility(true, false);
     this.rX = 0.4;
     this.rZ = SIDE_LANE_Z;
     this.rY = 4.45;
     this.callbacks.onPhaseChange(this.phase);
+    this.emitHud();
+  }
+
+  private resetWorldAtmosphere(): void {
+    this.backdropMode = 'city';
+    this.tunnelPhase = null;
+    this.tunnelTimer = 0;
+    this.chargerConnected = false;
+    this.world.setBackdropMode('city');
+    this.world.setTunnelActive(false);
+  }
+
+  public advanceTunnelPhase(): void {
+    if (this.phase !== 'playing' || this.stage !== 'tunnel_charger') return;
+    this.sound.unlock();
+    if (this.tunnelPhase === 'entering') {
+      this.tunnelTimer = 2.2;
+      this.tunnelPhase = 'phone';
+    } else if (this.tunnelPhase === 'phone') {
+      this.tunnelTimer = 5.0;
+      this.tunnelPhase = 'plugged';
+      this.chargerConnected = true;
+      this.sound.playCollectible();
+    } else if (this.tunnelPhase === 'plugged') {
+      this.tunnelTimer = 7.6;
+      this.tunnelPhase = 'lookup';
+      this.switchToCountrysideBackdrop();
+    } else if (this.tunnelPhase === 'lookup') {
+      this.finishTunnelCutscene();
+    }
     this.emitHud();
   }
 
@@ -374,6 +411,7 @@ export class ParkourGameEngine {
     this.roofImpact = 0;
     this.camShake = 0;
 
+    this.resetWorldAtmosphere();
     this.world.resetSideSegments(false);
     this.world.resetHighway();
 
@@ -539,6 +577,13 @@ export class ParkourGameEngine {
       return;
     }
 
+    if (this.stage === 'tunnel_charger' && this.phase === 'playing') {
+      if (code === 'Space' || code === 'Enter') {
+        this.advanceTunnelPhase();
+        return;
+      }
+    }
+
     if (code === 'Escape' || code === 'KeyP') {
       if (this.phase === 'playing' || this.phase === 'paused') this.togglePause();
       return;
@@ -679,7 +724,14 @@ export class ParkourGameEngine {
       Math.sin(this.realElapsed * 5.8) * 0.01 +
       Math.sin(this.realElapsed * 42) * this.camShake * 0.08;
     this.cabin.root.position.y = 1.32 + bump - this.roofImpact * 0.12;
-    this.cabin.update(this.realElapsed, theme.hasRain, this.roofImpact, theme.lampColor);
+    this.cabin.update(
+      this.realElapsed,
+      theme.hasRain,
+      this.roofImpact,
+      theme.lampColor,
+      this.chargerConnected,
+      this.stage === 'tunnel_charger' && this.tunnelPhase !== 'lookup'
+    );
 
     if (
       this.phase === 'intro_phone' ||
@@ -812,7 +864,12 @@ export class ParkourGameEngine {
       return;
     }
 
-    if (this.stage === 'side_powerlines' || this.stage === 'side_return') {
+    if (this.stage === 'tunnel_charger') {
+      this.updateTunnelCharger(simDt, realDt);
+      return;
+    }
+
+    if (this.stage === 'side_powerlines' || this.stage === 'side_return' || this.stage === 'side_countryside') {
       this.stepSideRunner(simDt);
     } else if (this.stage === 'front_highway') {
       this.stepFrontHighway(simDt);
@@ -820,7 +877,7 @@ export class ParkourGameEngine {
   }
 
   private stepSideRunner(simDt: number): void {
-    const isReturn = this.stage === 'side_return';
+    const isReturn = this.stage === 'side_return' || this.stage === 'side_countryside';
     const stageSpeed = isReturn ? 18.0 : this.baseSpeed + Math.min(3.5, (this.distance - this.stageStartDistance) * 0.01);
     const scrollDx = stageSpeed * simDt;
     this.distance += scrollDx;
@@ -1000,19 +1057,95 @@ export class ParkourGameEngine {
       _windTrail.set(-1, 0, 0)
     );
 
-    // Trigger Stage 1 to Stage 2 car-roof hop in Story Mode
     if (
       this.mode === 'story' &&
       this.distance - this.stageStartDistance >= STAGE_LENGTH_METERS
     ) {
-      this.stage = 'transition_to_front';
-      this.transitionTimer = 0;
-      this.roofThudPlayed = false;
-      this.sound.setWireGrind(false);
-      this.sound.playStageShift();
-      this.world.resetHighway();
-      this.world.setModeVisibility(true, true);
-      this.showNotification('Roof Hop!', 'He is leaping onto your car roof');
+      if (this.stage === 'side_powerlines') {
+        this.stage = 'transition_to_front';
+        this.transitionTimer = 0;
+        this.roofThudPlayed = false;
+        this.sound.setWireGrind(false);
+        this.sound.playStageShift();
+        this.world.resetHighway();
+        this.world.setModeVisibility(true, true);
+        this.showNotification('Roof Hop!', 'He is leaping onto your car roof');
+      } else if (this.stage === 'side_return') {
+        this.stage = 'tunnel_charger';
+        this.tunnelTimer = 0;
+        this.tunnelPhase = 'entering';
+        this.chargerConnected = false;
+        this.slowMoHeld = false;
+        this.slowMoToggled = false;
+        this.timeScale = 1.0;
+        this.sound.setTimeScale(1.0);
+        this.sound.setWireGrind(false);
+        this.sound.playStageShift();
+        this.world.setModeVisibility(false, false);
+        this.world.setTunnelActive(true);
+      }
+    }
+  }
+
+  private switchToCountrysideBackdrop(): void {
+    if (this.backdropMode === 'countryside') return;
+    this.backdropMode = 'countryside';
+    this.world.setBackdropMode('countryside');
+    this.world.setTunnelActive(false);
+    this.world.resetSideSegments(true);
+    this.world.setModeVisibility(true, false);
+  }
+
+  private finishTunnelCutscene(): void {
+    this.switchToCountrysideBackdrop();
+    this.stage = 'side_countryside';
+    this.stageStartDistance = this.distance;
+    this.tunnelPhase = null;
+    this.tunnelTimer = 0;
+    this.camViewBlend = 0;
+    this.rX = 0.4;
+    this.rZ = SIDE_LANE_Z;
+    this.rY = 4.6;
+    this.vY = 0;
+    this.grounded = true;
+    this.hasDoubleJump = true;
+    this.showNotification('Countryside Line', 'Fresh charge. Still running.');
+  }
+
+  private updateTunnelCharger(simDt: number, realDt: number): void {
+    this.tunnelTimer += realDt;
+    const scrollDx = 15.5 * simDt;
+    this.world.updateTunnel(scrollDx);
+
+    if (this.tunnelTimer < 2.2) {
+      this.tunnelPhase = 'entering';
+      this.runner.root.position.set(-28, 4.4, SIDE_LANE_Z);
+      this.camViewBlend = THREE.MathUtils.damp(this.camViewBlend, 0.35, 3.2, realDt);
+    } else if (this.tunnelTimer < 5.0) {
+      this.tunnelPhase = 'phone';
+      this.runner.root.position.set(-28, 4.4, SIDE_LANE_Z);
+      this.camViewBlend = THREE.MathUtils.damp(this.camViewBlend, 0.2, 4.0, realDt);
+    } else if (this.tunnelTimer < 7.6) {
+      if (!this.chargerConnected) {
+        this.chargerConnected = true;
+        this.sound.playCollectible();
+      }
+      this.tunnelPhase = 'plugged';
+      this.runner.root.position.set(-28, 4.4, SIDE_LANE_Z);
+    } else if (this.tunnelTimer < 9.6) {
+      if (this.tunnelPhase !== 'lookup') {
+        this.tunnelPhase = 'lookup';
+        this.switchToCountrysideBackdrop();
+      }
+      this.world.updateSide(15.0 * simDt, this.realElapsed, true);
+      this.camViewBlend = THREE.MathUtils.damp(this.camViewBlend, 0.0, 4.2, realDt);
+      const surf = this.world.sampleSideSurfaceAt(0.4);
+      const ry = surf ? surf.y : 4.4;
+      this.runner.root.position.set(0.4, ry, SIDE_LANE_Z);
+      this.runner.root.rotation.set(0, Math.PI / 2, 0);
+      this.runner.update(simDt, this.realElapsed, 'sprint', 15, 0, ry, 0, _windTrail.set(-1, 0, 0));
+    } else {
+      this.finishTunnelCutscene();
     }
   }
 
@@ -1318,38 +1451,47 @@ export class ParkourGameEngine {
 
   private updateCabinCamera(realDt: number, bump: number): void {
     const b = this.camViewBlend;
-    // Slight look down into backseat during phone splash
     const phoneTilt =
       this.phase === 'intro_phone'
         ? 1.0
         : this.phase === 'intro_window'
         ? Math.max(0, 1 - this.introTimer / 1.8)
         : 0;
+    const consoleTilt =
+      this.stage === 'tunnel_charger' && (this.tunnelPhase === 'phone' || this.tunnelPhase === 'plugged')
+        ? 1.0
+        : 0;
+    const upForwardTilt =
+      this.stage === 'transition_to_front'
+        ? Math.sin(THREE.MathUtils.clamp(this.transitionTimer / 3.4, 0, 1) * Math.PI)
+        : 0;
 
-    // Camera position sits snugly in the backseat!
-    const camX = THREE.MathUtils.lerp(-0.22, -0.05, b);
-    const camY = THREE.MathUtils.lerp(1.86, 1.82, b) + bump * 0.7 - this.roofImpact * 0.08;
+    const camX = THREE.MathUtils.lerp(-0.22, 0.12, b) + upForwardTilt * 0.14;
+    const camY = THREE.MathUtils.lerp(1.86, 1.84, b) + upForwardTilt * 0.08 + bump * 0.7 - this.roofImpact * 0.08;
     const camZ = THREE.MathUtils.lerp(0.18, 0.0, b);
     this.camera.position.set(camX, camY, camZ);
 
-    // Side window look target (-Z)
-    const sideLookX = this.rX * 0.16 + 0.15;
-    const sideLookY = THREE.MathUtils.lerp(2.55 + Math.max(0, this.rY - 2.5) * 0.28, 0.65, phoneTilt);
+    const sideLookX = this.rX * 0.16 + 0.25;
+    const sideLookY = THREE.MathUtils.lerp(2.72 + Math.max(0, this.rY - 2.5) * 0.3, 0.65, phoneTilt);
     const sideLookZ = THREE.MathUtils.lerp(-7.2, -1.8, phoneTilt);
 
-    // Front windshield look target (+X down the 3-lane highway!)
-    const frontLookX = 14.0;
-    const frontLookY = 2.0 + Math.max(0, this.rY - 1.5) * 0.25;
+    const frontLookX = 16.5;
+    const frontLookY = 2.42 + upForwardTilt * 0.65 + Math.max(0, this.rY - 1.5) * 0.3;
     const frontLookZ = this.rZ * 0.35;
 
-    _lookTarget.set(
-      THREE.MathUtils.lerp(sideLookX, frontLookX, b),
-      THREE.MathUtils.lerp(sideLookY, frontLookY, b),
-      THREE.MathUtils.lerp(sideLookZ, frontLookZ, b)
-    );
+    let targetX = THREE.MathUtils.lerp(sideLookX, frontLookX, b);
+    let targetY = THREE.MathUtils.lerp(sideLookY, frontLookY, b);
+    let targetZ = THREE.MathUtils.lerp(sideLookZ, frontLookZ, b);
+
+    if (consoleTilt > 0) {
+      targetX = THREE.MathUtils.lerp(targetX, 1.25, consoleTilt);
+      targetY = THREE.MathUtils.lerp(targetY, 0.78, consoleTilt);
+      targetZ = THREE.MathUtils.lerp(targetZ, 0.0, consoleTilt);
+    }
+
+    _lookTarget.set(targetX, targetY, targetZ);
     this.camera.lookAt(_lookTarget);
 
-    // Subtle daydream FOV squeeze while slowing down vision!
     const slowZoom = (1.0 - this.timeScale) * (this.progress.settings.reducedMotion ? 0 : 7.0);
     const baseFov = THREE.MathUtils.lerp(62, 66, b);
     this.camera.fov = THREE.MathUtils.damp(this.camera.fov, baseFov - slowZoom, 8, realDt);
@@ -1368,13 +1510,17 @@ export class ParkourGameEngine {
         return 'Returning to Power Lines';
       case 'side_return':
         return 'Side Window · Skyline Return';
+      case 'tunnel_charger':
+        return 'Tunnel · Middle Console';
+      case 'side_countryside':
+        return 'Side Window · Countryside';
     }
   }
 
   private getContextHint(): string | null {
     if (!this.progress.settings.showHints || this.phase !== 'playing') return null;
     if (this.stage === 'front_highway') return 'A/D switch lanes · Space jump cars · Shift slow-mo';
-    if (this.stage === 'side_powerlines' || this.stage === 'side_return') {
+    if (this.stage === 'side_powerlines' || this.stage === 'side_return' || this.stage === 'side_countryside') {
       return 'Space jump · S/C slide · Hold Shift/F for slow-mo vision';
     }
     return null;
@@ -1412,6 +1558,12 @@ export class ParkourGameEngine {
       highwayLane: this.highwayLane,
       roofImpact: this.roofImpact,
       wipersActive: THEMES[this.progress.settings.theme].hasWipers,
+      tunnelPhase: this.tunnelPhase,
+      tunnelProgress:
+        this.tunnelPhase === 'plugged'
+          ? THREE.MathUtils.clamp((this.tunnelTimer - 5.0) / 2.6, 0, 1)
+          : 0,
+      backdropMode: this.backdropMode,
     });
   }
 

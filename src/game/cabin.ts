@@ -15,6 +15,7 @@ export class CarCabin {
   private readonly streetLightSpill: THREE.PointLight;
   private readonly rainGlassMat: THREE.MeshBasicMaterial;
   private readonly roofDustMesh: THREE.Mesh;
+  private readonly chargerLedMat: THREE.MeshBasicMaterial;
   private readonly disposables: Array<{ dispose: () => void }> = [];
 
   constructor(glassRainTexture: THREE.CanvasTexture) {
@@ -43,6 +44,11 @@ export class CarCabin {
       roughness: 0.12,
       metalness: 0.9,
     });
+    this.chargerLedMat = new THREE.MeshBasicMaterial({
+      color: 0x64748b,
+      transparent: true,
+      opacity: 0.85,
+    });
     this.rainGlassMat = new THREE.MeshBasicMaterial({
       map: glassRainTexture,
       transparent: true,
@@ -50,7 +56,7 @@ export class CarCabin {
       depthWrite: false,
       side: THREE.DoubleSide,
     });
-    this.disposables.push(trimDark, plasticMid, fabricMat, dashGlowMat, mirrorMat, this.rainGlassMat);
+    this.disposables.push(trimDark, plasticMid, fabricMat, dashGlowMat, mirrorMat, this.chargerLedMat, this.rainGlassMat);
 
     const addBox = (
       x: number,
@@ -108,6 +114,9 @@ export class CarCabin {
     addBox(2.0, -0.18, 0, 0.65, 0.44, 2.08, trimDark);
     // Warm instrument cluster glow strip
     addBox(1.74, 0.0, -0.48, 0.05, 0.12, 0.34, dashGlowMat);
+    addBox(1.22, -0.58, 0, 0.92, 0.44, 0.34, trimDark);
+    addBox(0.95, -0.34, 0, 0.34, 0.06, 0.28, plasticMid);
+    addBox(0.84, -0.31, 0, 0.04, 0.03, 0.09, this.chargerLedMat);
     // Rear-view mirror hanging from top center
     addBox(1.88, 1.06, 0, 0.04, 0.18, 0.04, trimDark);
     addBox(1.86, 0.94, 0, 0.06, 0.14, 0.42, mirrorMat);
@@ -169,11 +178,19 @@ export class CarCabin {
     this.root.add(this.streetLightSpill);
   }
 
-  public update(elapsed: number, hasRain: boolean, roofImpact: number, lampColorHex: number): void {
-    this.rainGlassMat.opacity = hasRain ? 0.68 : 0.2;
-    this.streetLightSpill.color.setHex(lampColorHex);
-    // Warm passing streetlamp pulse inside the cabin!
-    this.streetLightSpill.intensity = 0.55 + Math.pow(Math.max(0, Math.sin(elapsed * 2.2)), 4) * 0.95;
+  public update(
+    elapsed: number,
+    hasRain: boolean,
+    roofImpact: number,
+    lampColorHex: number,
+    chargerActive = false,
+    inTunnel = false
+  ): void {
+    this.rainGlassMat.opacity = hasRain && !inTunnel ? 0.68 : 0.2;
+    this.streetLightSpill.color.setHex(inTunnel ? 0xffb35c : lampColorHex);
+    const pulseRate = inTunnel ? 7.8 : 2.2;
+    this.streetLightSpill.intensity = (inTunnel ? 0.38 : 0.55) + Math.pow(Math.max(0, Math.sin(elapsed * pulseRate)), 4) * (inTunnel ? 1.35 : 0.95);
+    this.chargerLedMat.color.setHex(chargerActive ? 0x34d399 : 0x64748b);
 
     // Sweeping wipers when raining
     if (hasRain) {

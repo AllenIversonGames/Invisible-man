@@ -85,6 +85,8 @@ If you want to build this out into a larger game, start with:
 - [Architecture](docs/architecture.md)
 - [Extending the Game](docs/extending.md)
 - [Windows Releases](docs/releases.md)
+- [Patch Notes](PATCH_NOTES.md)
+- [TODO](TODO.md)
 - [Optional Model Training Rules](docs/optional/model-training-rules.md)
 
-Note: This codebase is currently an early `0.1.0-test` build focused on the core window-view loop, character feel, and highway transition.
+Note: This codebase is currently on `v0.1.1-alpha`, focused on the window-view loop, highway transition, and tunnel to countryside follow-up.

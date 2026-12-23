@@ -10,11 +10,17 @@ export type GamePhase =
 export type GameMode = 'story' | 'side_endless' | 'highway_start' | 'daydream';
 
 export type StageKind =
-  | 'side_powerlines'     // Level 1: Left side window, power lines, rooftops, fences
-  | 'transition_to_front' // Invisible man jumps onto your car roof, camera rotates to front windshield
-  | 'front_highway'       // Level 2: Front windshield, jump car-to-car across 3 lanes
-  | 'transition_to_side'  // Invisible man leaps off lead truck back to power lines, camera rotates to side window
-  | 'side_return';        // Level 3+: Fast skyline power lines, billboards, alternating high/low wires
+  | 'side_powerlines'
+  | 'transition_to_front'
+  | 'front_highway'
+  | 'transition_to_side'
+  | 'side_return'
+  | 'tunnel_charger'
+  | 'side_countryside';
+
+export type BackdropMode = 'city' | 'countryside';
+
+export type TunnelPhase = 'entering' | 'phone' | 'plugged' | 'lookup';
 
 export type ThemeId = 'golden_dusk' | 'rainy_night' | 'vhs_2004' | 'amber_childhood' | 'early_dawn';
 
@@ -116,6 +122,9 @@ export interface HudSnapshot {
   gamepadConnected: boolean;
   contextHint: string | null;
   highwayLane: number; // -1, 0, 1
-  roofImpact: number; // 0..1 visual dust/shake trigger when landing on your car roof
+  roofImpact: number;
   wipersActive: boolean;
+  tunnelPhase: TunnelPhase | null;
+  tunnelProgress: number;
+  backdropMode: BackdropMode;
 }
